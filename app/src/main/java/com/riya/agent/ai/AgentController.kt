@@ -119,19 +119,31 @@ class AgentController(
                         if (approved) {
                             val r = executor.execute(call.name, call.arguments)
                             db.actionLogDao().insert(
-                                ActionLogEntity(call.name, r.message, if (r.ok) "confirmed" else "failed")
+                                ActionLogEntity(
+                                    toolName = call.name,
+                                    summary = r.message,
+                                    status = if (r.ok) "confirmed" else "failed"
+                                )
                             )
                             r
                         } else {
                             db.actionLogDao().insert(
-                                ActionLogEntity(call.name, "User cancelled action", "denied")
+                                ActionLogEntity(
+                                    toolName = call.name,
+                                    summary = "User cancelled action",
+                                    status = "denied"
+                                )
                             )
                             ToolExecutionResult(false, "User ne is action ko cancel kar diya.")
                         }
                     } else {
                         val r = executor.execute(call.name, call.arguments)
                         db.actionLogDao().insert(
-                            ActionLogEntity(call.name, r.message, if (r.ok) "executed" else "failed")
+                            ActionLogEntity(
+                                toolName = call.name,
+                                summary = r.message,
+                                status = if (r.ok) "executed" else "failed"
+                            )
                         )
                         r
                     }
