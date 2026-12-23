@@ -1,0 +1,63 @@
+name: Build & Release RIYA APK
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle 8.8
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.8"
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Rename APK for Release
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/RIYA-v1.0.0.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RIYA-v1.0.0-apk
+          path: dist/RIYA-v1.0.0.apk
+
+      - name: Create GitHub Release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0' }}
+          name: RIYA AI Agent ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0' }}
+          body: |
+            ## RIYA — Futuristic Android AI Agent (Kotlin + Jetpack Compose)
+            Download **RIYA-v1.0.0.apk** below and install on your Android phone (Android 8.0+).
+
+            ### Quick Setup
+            1. Open **RIYA** → **Settings** tab → paste your **Gemini API Key** (from Google AI Studio) → **Save**.
+            2. Open **Access** tab → enable **Accessibility Service**, **Floating Bubble Overlay**, and **Mic & Notifications**.
+            3. Tap the glowing **Neon Orb** and speak in **Hinglish / Hindi / English**!
+          files: dist/RIYA-v1.0.0.apk
+          draft: false
+          prerelease: false

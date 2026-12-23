@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">RIYA</string>
+    <string name="accessibility_service_label">RIYA AI Agent Control</string>
+    <string name="accessibility_service_description">
+        RIYA ko aapke phone ki screen padhne, apps kholne, tap/scroll karne aur commands complete karne ki permission deta hai. Sensitive actions (calls, messages, payments) se pehle RIYA hamesha aapse confirmation leta hai.
+    </string>
+</resources>
