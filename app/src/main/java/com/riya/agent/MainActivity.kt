@@ -7,7 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bookmarks
@@ -26,10 +28,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import com.riya.agent.services.FloatingBubbleService
 import com.riya.agent.ui.MainViewModel
 import com.riya.agent.ui.components.ConfirmActionDialog
+import com.riya.agent.ui.components.LiquidGlassBackdrop
+import com.riya.agent.ui.components.LiquidGlassCard
 import com.riya.agent.ui.screens.HomeChatScreen
 import com.riya.agent.ui.screens.MemoryTasksScreen
 import com.riya.agent.ui.screens.PermissionsScreen
@@ -77,34 +83,44 @@ private fun RiyaRoot(vm: MainViewModel) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val pendingConfirmation by vm.pendingConfirmation.collectAsState()
 
-    Scaffold(
-        containerColor = RiyaColors.Obsidian,
-        bottomBar = {
-            NavigationBar(containerColor = RiyaColors.DeepSpace) {
-                tabs.forEachIndexed { index, tab ->
-                    NavigationBarItem(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        icon = { Icon(tab.icon, contentDescription = tab.label) },
-                        label = { Text(tab.label) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = RiyaColors.Obsidian,
-                            selectedTextColor = RiyaColors.NeonCyan,
-                            indicatorColor = RiyaColors.NeonCyan,
-                            unselectedIconColor = RiyaColors.TextSecondary,
-                            unselectedTextColor = RiyaColors.TextSecondary
-                        )
-                    )
+    LiquidGlassBackdrop {
+        Scaffold(
+            containerColor = Color.Transparent,
+            bottomBar = {
+                LiquidGlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(26.dp),
+                    tint = RiyaColors.GlassFillDark
+                ) {
+                    NavigationBar(containerColor = Color.Transparent) {
+                        tabs.forEachIndexed { index, tab ->
+                            NavigationBarItem(
+                                selected = selectedTab == index,
+                                onClick = { selectedTab = index },
+                                icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                label = { Text(tab.label) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = RiyaColors.Obsidian,
+                                    selectedTextColor = RiyaColors.NeonCyan,
+                                    indicatorColor = RiyaColors.NeonCyan,
+                                    unselectedIconColor = RiyaColors.TextSecondary,
+                                    unselectedTextColor = RiyaColors.TextSecondary
+                                )
+                            )
+                        }
+                    }
                 }
             }
-        }
-    ) { padding ->
-        Box(modifier = Modifier.padding(padding)) {
-            when (selectedTab) {
-                0 -> HomeChatScreen(vm)
-                1 -> MemoryTasksScreen(vm)
-                2 -> PermissionsScreen()
-                3 -> SettingsScreen(vm)
+        ) { padding ->
+            Box(modifier = Modifier.padding(padding)) {
+                when (selectedTab) {
+                    0 -> HomeChatScreen(vm)
+                    1 -> MemoryTasksScreen(vm)
+                    2 -> PermissionsScreen()
+                    3 -> SettingsScreen(vm)
+                }
             }
         }
     }

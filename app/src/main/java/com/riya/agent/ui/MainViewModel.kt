@@ -31,7 +31,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val statusText = agent.statusText
     val pendingConfirmation = agent.pendingConfirmation
     val isListening = voice.isListening
+    val isSpeaking = voice.isSpeaking
     val partialVoiceText = voice.partialText
+    val lastVoiceError = voice.lastVoiceError
 
     fun sendMessage(text: String, withScreenVision: Boolean = false) {
         if (text.isBlank()) return
@@ -50,6 +52,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 onError = onError
             )
         }
+    }
+
+    fun testVoice(onError: (String) -> Unit) {
+        voice.testVoice(settings.value, onError)
+    }
+
+    fun stopSpeaking() {
+        voice.stopSpeaking()
     }
 
     fun clearChat() {

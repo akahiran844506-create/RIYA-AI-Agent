@@ -2,6 +2,7 @@ package com.riya.agent.ai
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -21,26 +22,34 @@ data class GeminiResponse(
     val status: String,
     val text: String,
     val functionCalls: List<GeminiFunctionCall>,
+    val latencyMs: Long = 0L,
     val error: String? = null
 )
 
 class GeminiClient {
 
+    // Optimized OkHttp client with HTTP/2 keep-alive connection pool & faster timeouts
     private val http = OkHttpClient.Builder()
-        .connectTimeout(25, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .writeTimeout(30, TimeUnit.SECONDS)
+        .connectionPool(ConnectionPool(5, 5, TimeUnit.MINUTES))
+        .retryOnConnectionFailure(true)
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(35, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
         .build()
 
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
+
+    // Cached once so we never rebuild 15 tool JSON schemas on every turn
+    private val cachedToolsJson: JSONArray by lazy { AgentTools.buildToolsJson() }
 
     suspend fun sendInteraction(
         apiKey: String,
         model: String,
         systemInstruction: String,
-        input: Any, // String or JSONArray
+        input: Any,
         previousInteractionId: String? = null,
-        includeTools: Boolean = true
+        includeTools: Boolean = true,
+        fastMode: Boolean = true
     ): GeminiResponse = withContext(Dispatchers.IO) {
         if (apiKey.isBlank()) {
             return@withContext GeminiResponse(
@@ -52,6 +61,7 @@ class GeminiClient {
             )
         }
 
+        val start = System.currentTimeMillis()
         val payload = JSONObject().apply {
             put("model", model)
             put("system_instruction", systemInstruction)
@@ -60,7 +70,12 @@ class GeminiClient {
                 put("previous_interaction_id", previousInteractionId)
             }
             if (includeTools) {
-                put("tools", AgentTools.buildToolsJson())
+                put("tools", cachedToolsJson)
+            }
+            if (fastMode) {
+                put("generation_config", JSONObject().apply {
+                    put("max_output_tokens", 320)
+                })
             }
         }
 
@@ -68,12 +83,14 @@ class GeminiClient {
             .url(ENDPOINT)
             .addHeader("Content-Type", "application/json")
             .addHeader("x-goog-api-key", apiKey.trim())
+            .addHeader("Connection", "keep-alive")
             .post(payload.toString().toRequestBody(jsonMedia))
             .build()
 
         try {
             http.newCall(request).execute().use { response ->
                 val rawBody = response.body?.string().orEmpty()
+                val elapsed = System.currentTimeMillis() - start
                 if (!response.isSuccessful) {
                     val errMsg = try {
                         val errJson = JSONObject(rawBody)
@@ -86,10 +103,11 @@ class GeminiClient {
                         status = "failed",
                         text = "",
                         functionCalls = emptyList(),
+                        latencyMs = elapsed,
                         error = errMsg
                     )
                 }
-                parseResponse(JSONObject(rawBody))
+                parseResponse(JSONObject(rawBody), elapsed)
             }
         } catch (e: Exception) {
             GeminiResponse(
@@ -97,12 +115,13 @@ class GeminiClient {
                 status = "failed",
                 text = "",
                 functionCalls = emptyList(),
+                latencyMs = System.currentTimeMillis() - start,
                 error = e.message ?: "Network error while calling Gemini API."
             )
         }
     }
 
-    private fun parseResponse(root: JSONObject): GeminiResponse {
+    private fun parseResponse(root: JSONObject, elapsedMs: Long): GeminiResponse {
         val id = root.optString("id").takeIf { it.isNotBlank() }
         val status = root.optString("status", "completed")
         val steps = root.optJSONArray("steps") ?: JSONArray()
@@ -138,7 +157,8 @@ class GeminiClient {
             interactionId = id,
             status = status,
             text = texts.joinToString("\n").trim(),
-            functionCalls = calls
+            functionCalls = calls,
+            latencyMs = elapsedMs
         )
     }
 

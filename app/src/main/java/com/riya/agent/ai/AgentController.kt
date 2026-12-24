@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 
 data class PendingConfirmation(
     val toolName: String,
@@ -56,10 +57,12 @@ class AgentController(
         db.chatMessageDao().insert(ChatMessageEntity(role = "user", content = clean))
         _isThinking.value = true
         _statusText.value = if (attachScreenVision) "Screen dekh rahi hoon..." else "Soch rahi hoon..."
+        val turnStart = System.currentTimeMillis()
+        var lastStatus = "Ready"
 
         try {
             val settings = settingsManager.settings.value
-            val systemPrompt = buildSystemPrompt(settings.userName, settings.languageMode)
+            val systemPrompt = buildSystemPrompt(settings.userName, settings.languageMode, settings.fastMode)
 
             val initialInput: Any = if (attachScreenVision) {
                 val svc = RiyaAccessibilityService.instance
@@ -88,10 +91,10 @@ class AgentController(
                 systemInstruction = systemPrompt,
                 input = initialInput,
                 previousInteractionId = lastInteractionId,
-                includeTools = true
+                includeTools = true,
+                fastMode = settings.fastMode
             )
 
-            // Agentic tool-call loop (max 6 steps for safety)
             var steps = 0
             while (response.error == null && response.functionCalls.isNotEmpty() && steps < 6) {
                 steps++
@@ -172,14 +175,15 @@ class AgentController(
                     })
                 }
 
-                _statusText.value = "Result samajh rahi hoon..."
+                _statusText.value = "Jawab bana rahi hoon..."
                 response = gemini.sendInteraction(
                     apiKey = settings.apiKey,
                     model = settings.model,
                     systemInstruction = systemPrompt,
                     input = resultsArray,
                     previousInteractionId = lastInteractionId,
-                    includeTools = true
+                    includeTools = true,
+                    fastMode = settings.fastMode
                 )
             }
 
@@ -190,36 +194,32 @@ class AgentController(
                         content = "⚠️ ${response.error}"
                     )
                 )
+                lastStatus = "Error"
             } else {
                 response.interactionId?.let { lastInteractionId = it }
                 val reply = response.text.ifBlank { "Kaam ho gaya!" }
+                val secs = (System.currentTimeMillis() - turnStart) / 1000.0
+                lastStatus = String.format(Locale.US, "Ready • %.1fs", secs)
                 db.chatMessageDao().insert(ChatMessageEntity(role = "assistant", content = reply))
                 if (settings.autoSpeak) {
-                    voiceManager.speak(reply)
+                    // Non-blocking TTS trigger so reply displays immediately
+                    voiceManager.speak(reply, settings)
                 }
             }
         } finally {
             _pendingConfirmation.value = null
             _isThinking.value = false
-            _statusText.value = "Ready"
+            _statusText.value = lastStatus
         }
     }
 
-    private fun buildSystemPrompt(userName: String, languageMode: String): String {
+    private fun buildSystemPrompt(userName: String, languageMode: String, fastMode: Boolean): String {
         val langRule = when (languageMode) {
-            "hi" -> "Always reply in natural, friendly Hindi (Devanagari or easy Hindi)."
-            "en" -> "Always reply in crisp, friendly English."
-            else -> "Automatically match the user's language (Hinglish, Hindi, or English). Default to natural Hinglish."
+            "hi" -> "Reply in natural Hindi."
+            "en" -> "Reply in crisp English."
+            else -> "Match user's language (Hinglish, Hindi, or English). Default to natural Hinglish."
         }
-        return """
-            You are RIYA, a futuristic, helpful, fast AI phone agent running on Android for $userName.
-            You behave like ChatGPT Agent / Operator on mobile: you can plan multi-step actions, open apps, read the screen, tap buttons, type text, scroll, search the web, set alarms, save/read local memories, and prepare calls/SMS/WhatsApp messages.
-            Rules:
-            - $langRule
-            - Keep replies short, natural, and voice-friendly (unless user asks for details).
-            - Use tools whenever a real phone action is needed instead of just explaining how.
-            - Before calling sensitive tools (make_call, send_sms, send_whatsapp), call the tool directly — the app will automatically ask the user for confirmation.
-            - If Accessibility Service is OFF when needed, politely tell the user to turn it on in the Permissions tab.
-        """.trimIndent()
+        val brevity = if (fastMode) "Keep reply to 1-2 short, snappy sentences." else "Keep reply clear and voice-friendly."
+        return "You are RIYA, a fast female AI mobile agent for $userName. $langRule $brevity Use tools directly for phone actions (open apps, read/tap/scroll/type, web search, alarms, memory, calls/SMS/WhatsApp with auto confirmation). If Accessibility is OFF when needed, ask user to enable it in Access tab."
     }
 }

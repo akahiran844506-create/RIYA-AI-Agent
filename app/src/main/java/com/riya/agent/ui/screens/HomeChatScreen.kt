@@ -8,7 +8,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -30,8 +29,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -50,7 +51,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -58,7 +58,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.riya.agent.data.ChatMessageEntity
+import com.riya.agent.data.RiyaSettings
 import com.riya.agent.ui.MainViewModel
+import com.riya.agent.ui.components.LiquidGlassCard
 import com.riya.agent.ui.components.NeonOrb
 import com.riya.agent.ui.theme.RiyaColors
 
@@ -76,6 +78,7 @@ fun HomeChatScreen(vm: MainViewModel) {
     val messages by vm.messages.collectAsState()
     val isThinking by vm.isThinking.collectAsState()
     val isListening by vm.isListening.collectAsState()
+    val isSpeaking by vm.isSpeaking.collectAsState()
     val statusText by vm.statusText.collectAsState()
     val partialVoice by vm.partialVoiceText.collectAsState()
     val settings by vm.settings.collectAsState()
@@ -111,64 +114,98 @@ fun HomeChatScreen(vm: MainViewModel) {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF0A0F24), RiyaColors.Obsidian, RiyaColors.Obsidian)
-                )
-            )
-    ) {
-        // Header bar
-        Row(
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Liquid Glass Header Bar
+        LiquidGlassCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            shape = RoundedCornerShape(22.dp),
+            tint = RiyaColors.GlassFill
         ) {
-            Column {
-                Text(
-                    text = "RIYA",
-                    color = RiyaColors.NeonCyan,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 3.sp
-                )
-                Text(
-                    text = if (isListening) "Sun rahi hoon..." else statusText,
-                    color = if (isListening) RiyaColors.NeonMagenta else RiyaColors.TextSecondary,
-                    fontSize = 12.sp
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    color = if (settings.apiKey.isNotBlank()) {
-                        RiyaColors.NeonGreen.copy(alpha = 0.14f)
-                    } else {
-                        RiyaColors.WarningAmber.copy(alpha = 0.16f)
-                    },
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(
-                        1.dp,
-                        if (settings.apiKey.isNotBlank()) RiyaColors.NeonGreen else RiyaColors.WarningAmber
-                    )
-                ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "RIYA",
+                            color = RiyaColors.NeonCyan,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 3.sp
+                        )
+                        if (settings.voiceEngine == RiyaSettings.VOICE_ENGINE_ELEVENLABS &&
+                            settings.elevenLabsApiKey.isNotBlank()
+                        ) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "11L",
+                                color = RiyaColors.NeonMagenta,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                     Text(
-                        text = if (settings.apiKey.isNotBlank()) "ONLINE" else "API KEY NEEDED",
-                        color = if (settings.apiKey.isNotBlank()) RiyaColors.NeonGreen else RiyaColors.WarningAmber,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        text = when {
+                            isListening -> "Sun rahi hoon..."
+                            isSpeaking -> "Bol rahi hoon..."
+                            else -> statusText
+                        },
+                        color = when {
+                            isListening -> RiyaColors.NeonMagenta
+                            isSpeaking -> RiyaColors.NeonCyan
+                            else -> RiyaColors.TextSecondary
+                        },
+                        fontSize = 12.sp
                     )
                 }
-                IconButton(onClick = { vm.clearChat() }) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteSweep,
-                        contentDescription = "Clear chat",
-                        tint = RiyaColors.TextSecondary
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isSpeaking) {
+                        IconButton(onClick = { vm.stopSpeaking() }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Stop,
+                                contentDescription = "Stop voice",
+                                tint = RiyaColors.NeonMagenta
+                            )
+                        }
+                    }
+                    Surface(
+                        color = if (settings.apiKey.isNotBlank()) {
+                            RiyaColors.NeonGreen.copy(alpha = 0.14f)
+                        } else {
+                            RiyaColors.WarningAmber.copy(alpha = 0.16f)
+                        },
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (settings.apiKey.isNotBlank()) RiyaColors.NeonGreen else RiyaColors.WarningAmber
+                        )
+                    ) {
+                        Text(
+                            text = if (settings.apiKey.isNotBlank()) {
+                                if (settings.fastMode) "FAST" else "ONLINE"
+                            } else {
+                                "NO KEY"
+                            },
+                            color = if (settings.apiKey.isNotBlank()) RiyaColors.NeonGreen else RiyaColors.WarningAmber,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                    IconButton(onClick = { vm.clearChat() }) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteSweep,
+                            contentDescription = "Clear chat",
+                            tint = RiyaColors.TextSecondary
+                        )
+                    }
                 }
             }
         }
@@ -185,24 +222,34 @@ fun HomeChatScreen(vm: MainViewModel) {
             ) {
                 NeonOrb(
                     isListening = isListening,
-                    isThinking = isThinking,
-                    size = 148.dp,
+                    isThinking = isThinking || isSpeaking,
+                    size = 152.dp,
                     onClick = startVoiceWithPermission
                 )
-                Spacer(modifier = Modifier.height(20.dp))
-                Text(
-                    text = "Namaste ${settings.userName}!",
-                    color = RiyaColors.TextPrimary,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Main RIYA hoon — aapki AI mobile agent.\nOrb par tap karo aur bolo, ya niche command likho.",
-                    color = RiyaColors.TextSecondary,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp
-                )
+                Spacer(modifier = Modifier.height(22.dp))
+                LiquidGlassCard(
+                    shape = RoundedCornerShape(24.dp),
+                    tint = RiyaColors.GlassFill
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "Namaste ${settings.userName}!",
+                            color = RiyaColors.TextPrimary,
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Main RIYA hoon — Liquid Glass AI agent.\nOrb par tap karo aur bolo, ya niche command likho.",
+                            color = RiyaColors.TextSecondary,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp
+                        )
+                    }
+                }
                 if (partialVoice.isNotBlank()) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
@@ -227,10 +274,9 @@ fun HomeChatScreen(vm: MainViewModel) {
                 }
                 if (isThinking) {
                     item {
-                        Surface(
-                            color = RiyaColors.CardSurface,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, RiyaColors.NeonViolet.copy(alpha = 0.6f))
+                        LiquidGlassCard(
+                            shape = RoundedCornerShape(16.dp),
+                            accentColor = RiyaColors.NeonViolet
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -251,17 +297,23 @@ fun HomeChatScreen(vm: MainViewModel) {
             }
         }
 
-        // Live voice partial caption when chatting
         if (messages.isNotEmpty() && partialVoice.isNotBlank()) {
-            Text(
-                text = "🎙 $partialVoice",
-                color = RiyaColors.NeonCyan,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
-            )
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.GraphicEq,
+                    contentDescription = null,
+                    tint = RiyaColors.NeonCyan,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(partialVoice, color = RiyaColors.NeonCyan, fontSize = 12.sp)
+            }
         }
 
-        // Quick command chips
+        // Translucent Quick command chips
         LazyRow(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -270,87 +322,96 @@ fun HomeChatScreen(vm: MainViewModel) {
                 AssistChip(
                     onClick = { vm.sendMessage(cmd, withScreenVision = cmd.contains("Screen")) },
                     label = { Text(cmd, fontSize = 12.sp) },
+                    shape = RoundedCornerShape(18.dp),
                     colors = AssistChipDefaults.assistChipColors(
-                        containerColor = RiyaColors.CardSurface,
+                        containerColor = RiyaColors.GlassFill,
                         labelColor = RiyaColors.TextPrimary
                     ),
-                    border = BorderStroke(1.dp, RiyaColors.CardBorder)
+                    border = BorderStroke(1.dp, RiyaColors.GlassBorderBottom)
                 )
             }
         }
 
-        // Input Composer
-        Row(
+        // Liquid Glass Input Composer
+        LiquidGlassCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            shape = RoundedCornerShape(28.dp),
+            tint = RiyaColors.GlassFillDark
         ) {
-            IconButton(
-                onClick = {
-                    val prompt = input.ifBlank { "Is screen par kya dikh raha hai? Short mein batao." }
-                    vm.sendMessage(prompt, withScreenVision = true)
-                    input = ""
-                },
+            Row(
                 modifier = Modifier
-                    .size(44.dp)
-                    .background(RiyaColors.CardSurface, CircleShape)
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Visibility,
-                    contentDescription = "Analyze screen",
-                    tint = RiyaColors.NeonViolet
-                )
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                placeholder = { Text("RIYA ko command do...", color = RiyaColors.TextSecondary) },
-                modifier = Modifier.weight(1f),
-                maxLines = 3,
-                shape = RoundedCornerShape(24.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = RiyaColors.NeonCyan,
-                    unfocusedBorderColor = RiyaColors.CardBorder,
-                    focusedContainerColor = RiyaColors.DeepSpace,
-                    unfocusedContainerColor = RiyaColors.DeepSpace,
-                    focusedTextColor = RiyaColors.TextPrimary,
-                    unfocusedTextColor = RiyaColors.TextPrimary
-                )
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            if (input.isBlank()) {
-                IconButton(
-                    onClick = startVoiceWithPermission,
-                    modifier = Modifier
-                        .size(46.dp)
-                        .background(
-                            if (isListening) RiyaColors.NeonMagenta else RiyaColors.NeonCyan,
-                            CircleShape
-                        )
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Mic,
-                        contentDescription = "Voice command",
-                        tint = RiyaColors.Obsidian
-                    )
-                }
-            } else {
                 IconButton(
                     onClick = {
-                        vm.sendMessage(input)
+                        val prompt = input.ifBlank { "Is screen par kya dikh raha hai? Short mein batao." }
+                        vm.sendMessage(prompt, withScreenVision = true)
                         input = ""
                     },
                     modifier = Modifier
-                        .size(46.dp)
-                        .background(RiyaColors.NeonCyan, CircleShape)
+                        .size(42.dp)
+                        .background(RiyaColors.GlassFill, CircleShape)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Send,
-                        contentDescription = "Send",
-                        tint = RiyaColors.Obsidian
+                        imageVector = Icons.Rounded.Visibility,
+                        contentDescription = "Analyze screen",
+                        tint = RiyaColors.NeonViolet
                     )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    placeholder = { Text("RIYA ko command do...", color = RiyaColors.TextSecondary) },
+                    modifier = Modifier.weight(1f),
+                    maxLines = 3,
+                    shape = RoundedCornerShape(24.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedTextColor = RiyaColors.TextPrimary,
+                        unfocusedTextColor = RiyaColors.TextPrimary
+                    )
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                if (input.isBlank()) {
+                    IconButton(
+                        onClick = startVoiceWithPermission,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .background(
+                                if (isListening) RiyaColors.NeonMagenta else RiyaColors.NeonCyan,
+                                CircleShape
+                            )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Mic,
+                            contentDescription = "Voice command",
+                            tint = RiyaColors.Obsidian
+                        )
+                    }
+                } else {
+                    IconButton(
+                        onClick = {
+                            vm.sendMessage(input)
+                            input = ""
+                        },
+                        modifier = Modifier
+                            .size(44.dp)
+                            .background(RiyaColors.NeonCyan, CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Send,
+                            contentDescription = "Send",
+                            tint = RiyaColors.Obsidian
+                        )
+                    }
                 }
             }
         }
@@ -367,31 +428,28 @@ private fun ChatBubble(msg: ChatMessageEntity) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
     ) {
-        Surface(
-            color = when {
-                isUser -> Color(0xFF10304F)
-                isTool -> Color(0xFF0E1B2A)
-                isSystem -> Color(0xFF2B1325)
-                else -> RiyaColors.CardSurface
+        LiquidGlassCard(
+            tint = when {
+                isUser -> RiyaColors.NeonCyan.copy(alpha = 0.16f)
+                isTool -> RiyaColors.NeonGreen.copy(alpha = 0.10f)
+                isSystem -> RiyaColors.NeonMagenta.copy(alpha = 0.14f)
+                else -> RiyaColors.GlassFill
+            },
+            accentColor = when {
+                isUser -> RiyaColors.NeonCyan
+                isTool -> RiyaColors.NeonGreen
+                isSystem -> RiyaColors.NeonMagenta
+                else -> RiyaColors.NeonViolet
             },
             shape = RoundedCornerShape(
-                topStart = 16.dp,
-                topEnd = 16.dp,
-                bottomStart = if (isUser) 16.dp else 4.dp,
-                bottomEnd = if (isUser) 4.dp else 16.dp
-            ),
-            border = BorderStroke(
-                1.dp,
-                when {
-                    isUser -> RiyaColors.NeonCyan.copy(alpha = 0.55f)
-                    isTool -> RiyaColors.NeonGreen.copy(alpha = 0.45f)
-                    isSystem -> RiyaColors.NeonMagenta.copy(alpha = 0.55f)
-                    else -> RiyaColors.CardBorder
-                }
+                topStart = 20.dp,
+                topEnd = 20.dp,
+                bottomStart = if (isUser) 20.dp else 6.dp,
+                bottomEnd = if (isUser) 6.dp else 20.dp
             ),
             modifier = Modifier.widthIn(max = 310.dp)
         ) {
-            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                 if (isTool && !msg.toolName.isNullOrBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(

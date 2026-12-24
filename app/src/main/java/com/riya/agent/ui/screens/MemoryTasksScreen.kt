@@ -62,7 +62,7 @@ fun MemoryTasksScreen(vm: MainViewModel) {
     var showAddDialog by remember { mutableStateOf(false) }
 
     Scaffold(
-        containerColor = RiyaColors.Obsidian,
+        containerColor = Color.Transparent,
         floatingActionButton = {
             if (tabIndex == 0) {
                 FloatingActionButton(
@@ -79,7 +79,7 @@ fun MemoryTasksScreen(vm: MainViewModel) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(RiyaColors.Obsidian)
+                .background(Color.Transparent)
         ) {
             Text(
                 text = "Memory & Logs",

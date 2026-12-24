@@ -40,27 +40,28 @@ jobs:
       - name: Rename APK for Release
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/RIYA-v1.0.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/RIYA-v1.1.0.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RIYA-v1.0.0-apk
-          path: dist/RIYA-v1.0.0.apk
+          name: RIYA-v1.1.0-apk
+          path: dist/RIYA-v1.1.0.apk
 
       - name: Create GitHub Release with APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0' }}
-          name: RIYA AI Agent ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0' }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.1.0' }}
+          name: RIYA AI Agent ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.1.0' }}
           body: |
-            ## RIYA — Futuristic Android AI Agent (Kotlin + Jetpack Compose)
-            Download **RIYA-v1.0.0.apk** below and install on your Android phone (Android 8.0+).
+            ## RIYA v1.1.0 — Liquid Glass + ElevenLabs Female Voice + Fast Mode
+            Download **RIYA-v1.1.0.apk** below and install on your Android phone (Android 8.0+).
 
-            ### Quick Setup
-            1. Open **RIYA** → **Settings** tab → paste your **Gemini API Key** (from Google AI Studio) → **Save**.
-            2. Open **Access** tab → enable **Accessibility Service**, **Floating Bubble Overlay**, and **Mic & Notifications**.
-            3. Tap the glowing **Neon Orb** and speak in **Hinglish / Hindi / English**!
-          files: dist/RIYA-v1.0.0.apk
+            ### What's New in v1.1.0
+            - **Transparent Liquid Glass UI**: GPU-smooth frosted glass cards, specular borders, translucent bottom bar & ambient aurora glow (60/120fps friendly).
+            - **ElevenLabs Female Voice**: Choose Rachel, Sarah, Aria, Jessica, or any custom Voice ID (Flash v2.5 low-latency multilingual model) with Test Voice & automatic Android TTS fallback.
+            - **Faster Responses**: HTTP/2 keep-alive connection pool, cached tool schemas, compact Fast Mode prompt, `gemini-3.5-flash-lite` default, and non-blocking async TTS.
+            - **Bug Fixes**: Fixed `_isSpeaking` tracking with `UtteranceProgressListener` and added auto-refresh on `PermissionsScreen`.
+          files: dist/RIYA-v1.1.0.apk
           draft: false
           prerelease: false

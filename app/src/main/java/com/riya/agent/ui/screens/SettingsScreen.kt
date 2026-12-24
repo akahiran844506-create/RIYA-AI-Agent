@@ -1,8 +1,6 @@
 package com.riya.agent.ui.screens
 
 import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,15 +11,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -40,20 +37,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.riya.agent.data.RiyaSettings
 import com.riya.agent.ui.MainViewModel
+import com.riya.agent.ui.components.LiquidGlassCard
 import com.riya.agent.ui.theme.RiyaColors
 
 @Composable
 fun SettingsScreen(vm: MainViewModel) {
     val context = LocalContext.current
     val settings by vm.settings.collectAsState()
+    val lastVoiceError by vm.lastVoiceError.collectAsState()
 
     var apiKeyDraft by remember(settings.apiKey) { mutableStateOf(settings.apiKey) }
     var nameDraft by remember(settings.userName) { mutableStateOf(settings.userName) }
+    var elKeyDraft by remember(settings.elevenLabsApiKey) { mutableStateOf(settings.elevenLabsApiKey) }
+    var elVoiceDraft by remember(settings.elevenLabsVoiceId) { mutableStateOf(settings.elevenLabsVoiceId) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(RiyaColors.Obsidian)
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -65,18 +65,13 @@ fun SettingsScreen(vm: MainViewModel) {
             fontWeight = FontWeight.Bold
         )
 
-        // API Key Card
-        Surface(
-            color = RiyaColors.CardSurface,
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, RiyaColors.CardBorder),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        // Gemini API Key & Profile
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp)) {
-                Text("Gemini API Key", color = RiyaColors.TextPrimary, fontWeight = FontWeight.Bold)
+                Text("Gemini API Key & Profile", color = RiyaColors.TextPrimary, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "Google AI Studio se free API key le kar yahan paste karein. Key encrypted save hoti hai.",
+                    "Google AI Studio se free API key le kar paste karein (encrypted save hoti hai).",
                     color = RiyaColors.TextSecondary,
                     fontSize = 12.sp
                 )
@@ -84,13 +79,13 @@ fun SettingsScreen(vm: MainViewModel) {
                 OutlinedTextField(
                     value = apiKeyDraft,
                     onValueChange = { apiKeyDraft = it },
-                    label = { Text("API Key") },
+                    label = { Text("Gemini API Key") },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = RiyaColors.NeonCyan,
-                        unfocusedBorderColor = RiyaColors.CardBorder,
+                        unfocusedBorderColor = RiyaColors.GlassBorderBottom,
                         focusedTextColor = RiyaColors.TextPrimary,
                         unfocusedTextColor = RiyaColors.TextPrimary
                     )
@@ -104,7 +99,7 @@ fun SettingsScreen(vm: MainViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = RiyaColors.NeonCyan,
-                        unfocusedBorderColor = RiyaColors.CardBorder,
+                        unfocusedBorderColor = RiyaColors.GlassBorderBottom,
                         focusedTextColor = RiyaColors.TextPrimary,
                         unfocusedTextColor = RiyaColors.TextPrimary
                     )
@@ -113,9 +108,12 @@ fun SettingsScreen(vm: MainViewModel) {
                 Button(
                     onClick = {
                         vm.updateSettings {
-                            it.copy(apiKey = apiKeyDraft.trim(), userName = nameDraft.trim().ifBlank { "Dost" })
+                            it.copy(
+                                apiKey = apiKeyDraft.trim(),
+                                userName = nameDraft.trim().ifBlank { "Dost" }
+                            )
                         }
-                        Toast.makeText(context, "Settings saved!", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Gemini Key & Profile saved!", Toast.LENGTH_SHORT).show()
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = RiyaColors.NeonCyan,
@@ -127,22 +125,178 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        // Model Selector
-        Surface(
-            color = RiyaColors.CardSurface,
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, RiyaColors.CardBorder),
+        // ElevenLabs Female Voice Settings
+        LiquidGlassCard(
+            accentColor = RiyaColors.NeonMagenta,
             modifier = Modifier.fillMaxWidth()
         ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "ElevenLabs Female Voice",
+                    color = RiyaColors.NeonMagenta,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp
+                )
+                Text(
+                    "Natural female voice ke liye ElevenLabs API key add karein (Flash v2.5 low-latency multilingual model).",
+                    color = RiyaColors.TextSecondary,
+                    fontSize = 12.sp
+                )
+
+                val engines = listOf(
+                    RiyaSettings.VOICE_ENGINE_ANDROID to "Android Built-in Voice (Free & Instant)",
+                    RiyaSettings.VOICE_ENGINE_ELEVENLABS to "ElevenLabs Female Voice (Ultra Realistic)"
+                )
+                engines.forEach { (id, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { vm.updateSettings { it.copy(voiceEngine = id) } },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = settings.voiceEngine == id,
+                            onClick = { vm.updateSettings { it.copy(voiceEngine = id) } },
+                            colors = RadioButtonDefaults.colors(selectedColor = RiyaColors.NeonMagenta)
+                        )
+                        Text(label, color = RiyaColors.TextPrimary, fontSize = 13.sp)
+                    }
+                }
+
+                if (settings.voiceEngine == RiyaSettings.VOICE_ENGINE_ELEVENLABS) {
+                    OutlinedTextField(
+                        value = elKeyDraft,
+                        onValueChange = { elKeyDraft = it },
+                        label = { Text("ElevenLabs API Key") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = RiyaColors.NeonMagenta,
+                            unfocusedBorderColor = RiyaColors.GlassBorderBottom,
+                            focusedTextColor = RiyaColors.TextPrimary,
+                            unfocusedTextColor = RiyaColors.TextPrimary
+                        )
+                    )
+
+                    Text(
+                        "Female Voice Presets",
+                        color = RiyaColors.TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    RiyaSettings.ELEVENLABS_FEMALE_VOICES.forEach { (id, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    elVoiceDraft = id
+                                    vm.updateSettings { it.copy(elevenLabsVoiceId = id) }
+                                },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = elVoiceDraft == id,
+                                onClick = {
+                                    elVoiceDraft = id
+                                    vm.updateSettings { it.copy(elevenLabsVoiceId = id) }
+                                },
+                                colors = RadioButtonDefaults.colors(selectedColor = RiyaColors.NeonCyan)
+                            )
+                            Text(label, color = RiyaColors.TextPrimary, fontSize = 12.sp)
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = elVoiceDraft,
+                        onValueChange = { elVoiceDraft = it },
+                        label = { Text("Custom ElevenLabs Voice ID") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = RiyaColors.NeonCyan,
+                            unfocusedBorderColor = RiyaColors.GlassBorderBottom,
+                            focusedTextColor = RiyaColors.TextPrimary,
+                            unfocusedTextColor = RiyaColors.TextPrimary
+                        )
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                vm.updateSettings {
+                                    it.copy(
+                                        elevenLabsApiKey = elKeyDraft.trim(),
+                                        elevenLabsVoiceId = elVoiceDraft.trim()
+                                    )
+                                }
+                                Toast.makeText(context, "ElevenLabs voice saved!", Toast.LENGTH_SHORT).show()
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = RiyaColors.NeonMagenta,
+                                contentColor = androidx.compose.ui.graphics.Color.White
+                            )
+                        ) {
+                            Text("Save Voice")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val updated = settings.copy(
+                                    elevenLabsApiKey = elKeyDraft.trim(),
+                                    elevenLabsVoiceId = elVoiceDraft.trim()
+                                )
+                                vm.updateSettings { updated }
+                                vm.testVoice { err ->
+                                    Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        ) {
+                            Text("Test Voice", color = RiyaColors.NeonCyan)
+                        }
+                    }
+                    if (!lastVoiceError.isNullOrBlank()) {
+                        Text(
+                            text = "Fallback active: $lastVoiceError",
+                            color = RiyaColors.WarningAmber,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+        }
+
+        // Speed & AI Model
+        LiquidGlassCard(accentColor = RiyaColors.NeonViolet, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Fast Mode (Low Latency)", color = RiyaColors.TextPrimary, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Short prompts & max 320 tokens — reply fast aayega",
+                            color = RiyaColors.TextSecondary,
+                            fontSize = 11.sp
+                        )
+                    }
+                    Switch(
+                        checked = settings.fastMode,
+                        onCheckedChange = { checked -> vm.updateSettings { it.copy(fastMode = checked) } },
+                        colors = SwitchDefaults.colors(checkedThumbColor = RiyaColors.NeonCyan)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
                 Text("AI Model", color = RiyaColors.TextPrimary, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 RiyaSettings.AVAILABLE_MODELS.forEach { (id, label) ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { vm.updateSettings { it.copy(model = id) } }
-                            .padding(vertical = 4.dp),
+                            .padding(vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
@@ -159,15 +313,10 @@ fun SettingsScreen(vm: MainViewModel) {
             }
         }
 
-        // Language & Behavior
-        Surface(
-            color = RiyaColors.CardSurface,
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, RiyaColors.CardBorder),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        // Voice & Safety
+        LiquidGlassCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Voice & Safety", color = RiyaColors.TextPrimary, fontWeight = FontWeight.Bold)
+                Text("Behavior & Safety", color = RiyaColors.TextPrimary, fontWeight = FontWeight.Bold)
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

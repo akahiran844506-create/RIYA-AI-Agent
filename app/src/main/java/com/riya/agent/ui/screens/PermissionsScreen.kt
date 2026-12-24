@@ -9,8 +9,6 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,9 +23,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -40,14 +38,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.riya.agent.services.FloatingBubbleService
 import com.riya.agent.services.RiyaAccessibilityService
+import com.riya.agent.ui.components.LiquidGlassCard
 import com.riya.agent.ui.theme.RiyaColors
 
 @Composable
 fun PermissionsScreen() {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var refreshKey by remember { mutableIntStateOf(0) }
+
+    // Auto-refresh permission status when user returns from Android Settings
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                refreshKey++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -64,7 +78,6 @@ fun PermissionsScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(RiyaColors.Obsidian)
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -153,7 +166,7 @@ fun PermissionsScreen() {
                 containerColor = if (bubbleRunning) RiyaColors.NeonMagenta else RiyaColors.NeonCyan,
                 contentColor = if (bubbleRunning) Color.White else RiyaColors.Obsidian
             ),
-            shape = RoundedCornerShape(14.dp)
+            shape = RoundedCornerShape(18.dp)
         ) {
             Text(
                 text = if (bubbleRunning) "Stop Floating Bubble" else "Start Floating Bubble Overlay",
@@ -172,13 +185,8 @@ private fun PermissionCard(
     buttonText: String,
     onClick: () -> Unit
 ) {
-    Surface(
-        color = RiyaColors.CardSurface,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(
-            1.dp,
-            if (enabled) RiyaColors.NeonGreen.copy(alpha = 0.6f) else RiyaColors.CardBorder
-        ),
+    LiquidGlassCard(
+        accentColor = if (enabled) RiyaColors.NeonGreen else RiyaColors.NeonViolet,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -207,7 +215,7 @@ private fun PermissionCard(
             Button(
                 onClick = onClick,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (enabled) RiyaColors.DeepSpace else RiyaColors.NeonViolet,
+                    containerColor = if (enabled) RiyaColors.GlassFillStrong else RiyaColors.NeonViolet,
                     contentColor = Color.White
                 )
             ) {
